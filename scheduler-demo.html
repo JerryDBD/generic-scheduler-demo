@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>通用排班示例</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="wrap">
+  <div class="card top">
+    <div>
+      <h1>通用排班示例</h1>
+      <p>面向团队日常排班的桌面版工作台，支持手工锁定、分步骤自动排班、冲突检查和 CSV 导出。</p>
+      <p class="note">当前主流程：设定范围 → 锁定已知安排 → 分步骤生成 → 检查缺口冲突 → 导出排班表。</p>
+      <div id="heroStatus" class="hero-status">
+        <span class="badge">桌面端工作台</span>
+        <span class="badge">支持锁定后补全</span>
+        <span class="badge">支持跨月范围</span>
+        <span class="badge">支持 CSV 导出</span>
+      </div>
+    </div>
+    <div class="actions">
+      <input id="monthInput" type="month" value="2026-05" />
+      <button id="generateBtn" class="primary">生成当前范围排班</button>
+      <button id="clearUnlockedBtn">清空未锁定内容</button>
+      <button id="exportBtn">导出排班 CSV</button>
+      <button id="refreshBtn">刷新当前范围</button>
+    </div>
+  </div>
+
+<div class="card" style="margin-top:16px;">
+  <h3 style="margin-top:0">手工锁定与补全</h3>
+  <p>点击排班表里的任意格子，会在旁边弹出快捷值、锁定开关和保存按钮，方便先锁定已知安排。</p>
+  <p class="note">锁定后再点“生成当前范围排班”，系统只会补剩下没锁的格子，适合半自动排班。</p>
+</div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3 style="margin-top:0">规则快照</h3>
+      <p>工作日上午：微生物2、分子2、体液3、免疫1、生化1、血液1、前处理2。</p>
+      <p>工作日下午：中班5 + 分子2 + 免1 + 生1 + 血1 + 体1；节前最后一个工作日下午再加微1。</p>
+      <p>夜班当天不能上白班，夜班后次日全天夜休；工作日轮转写“轮转”，夜班自动跳过轮转人员。</p>
+      <p>当前自动化到：夜班补休、白班/副班落位、上午下午岗位、冲突提示，以及“手动预排 + 单格锁定 + 在锁定前提下自动补全”。</p>
+      <div class="badges">
+        <span class="badge">禁止只排下午</span>
+        <span class="badge">2026 法定节假日</span>
+        <span class="badge">CSV 导出</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px;">
+    <h3 style="margin-top:0">4. 排班结果总表</h3>
+    <div class="scroll">
+      <div id="scheduleTable"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px;">
+    <h3 style="margin-top:0">5. 每天班次数量汇总</h3>
+    <div class="scroll">
+      <div id="dailyCounts"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px;">
+    <h3 style="margin-top:0">6. 排班复核</h3>
+    <p class="note">这里集中查看冲突缺口、每日说明和均衡账本，作为导出前的最后核对区。</p>
+  </div>
+
+  <div class="tabs">
+    <button class="tabbtn active" data-tab="alerts">冲突与缺口</button>
+    <button class="tabbtn" data-tab="meta">每日说明</button>
+    <button class="tabbtn" data-tab="ledger">均衡账本</button>
+  </div>
+
+  <div id="tab-alerts" class="card">
+    <div id="alerts" class="alerts"></div>
+  </div>
+  <div id="tab-meta" class="card hidden">
+    <div id="meta" class="meta-grid"></div>
+  </div>
+  <div id="tab-ledger" class="card hidden">
+    <div id="fairnessLedger" class="ledger-wrap"></div>
+  </div>
+
+  <div class="card" style="margin-top:16px;">
+    <h3 style="margin-top:0">使用流程</h3>
+    <p>1. 先选择开始和结束日期，明确本次排班范围。</p>
+    <p>2. 把已经确定的班次、休假或备注先手工填入并锁定。</p>
+    <p>3. 用“分步骤排班”和“生成当前范围排班”补齐剩余空位。</p>
+    <p>4. 查看复核区里的冲突缺口、每日说明和均衡账本，确认后导出 CSV。</p>
+  </div>
+</div>
+
+
+<div id="cellPopover" class="cell-popover hidden">
+  <div id="selectedBox" class="selected-box">
+    <div><strong>当前未选中格子</strong></div>
+    <div class="tip">先点排班表中的任意一个格子，再设置值和锁定。</div>
+  </div>
+  <div id="quickValueButtons" class="quick-grid"></div>
+  <div class="field" style="margin-top:10px;">
+    <label for="cellValueSelect">快捷值</label>
+    <select id="cellValueSelect"></select>
+  </div>
+  <div class="field">
+    <label for="cellCustomInput">自定义文本</label>
+    <input id="cellCustomInput" type="text" placeholder="例如：4.30休、培训、开会" />
+  </div>
+  <label class="checkbox-line"><input id="cellLockCheckbox" type="checkbox" /> 保存后锁定（整天保存时会锁上午和下午）</label>
+  <div class="popover-actions">
+    <button id="applyCurrentBtn" class="primary">保存当前格</button>
+    <button id="applyWholeDayBtn">保存整天</button>
+    <button id="clearCurrentBtn">清空当前格</button>
+    <button id="clearWholeDayBtn">清空整天</button>
+    <button id="unlockCurrentBtn">解除当前锁定</button>
+    <button id="unlockWholeDayBtn">解除整天锁定</button>
+    <button id="closePopoverBtn">关闭</button>
+  </div>
+  <p class="small-note">提示：锁定空白也会生效，自动排班不会再填这个格。</p>
+</div>
+
+  <script src="scheduler-engine.js"></script>
+  <script src="renderer.js"></script>
+
+</body>
+</html>
+
+
+
